@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WEB-MIRRORING</title>
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        text-align: center;
+        padding: 40px 20px;
+        background: #f8fafc;
+        color: #0f172a;
+        margin: 0;
+      }
+      h1 {
+        font-size: 1.8rem;
+        margin-bottom: 5px;
+      }
+      .subtitle {
+        color: #64748b;
+        margin-bottom: 40px;
+      }
+      .btn {
+        padding: 16px 32px;
+        font-size: 1.1rem;
+        color: white;
+        background: #0284c7;
+        border: none;
+        border-radius: 12px;
+        font-weight: bold;
+        cursor: pointer;
+        width: 100%;
+        max-width: 300px;
+        box-shadow: 0 4px 6px -1px rgba(2, 132, 199, 0.4);
+      }
+      .btn:active {
+        background: #0369a1;
+      }
+      #status {
+        margin-top: 25px;
+        font-weight: 500;
+        color: #475569;
+        padding: 12px;
+        border-radius: 8px;
+        background: #f1f5f9;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Web Mirroring</h1>
+
+    <button class="btn" id="start-btn">Partager mon écran</button>
+    <div id="status">Vérification des jetons de couplage...</div>
+
+    <script>
+      const urlParams = new URLSearchParams(window.location.search);
+      const targetRoom = urlParams.get("room");
+      const statusDiv = document.getElementById("status");
+
+      let currentCall = null;
+      let localStream = null;
+
+      if (!targetRoom) {
+        statusDiv.innerHTML =
+          "<span style='color:#ef4444; font-weight:bold;'>Erreur : Paramètres de session corrompus.</span>";
+        document.getElementById("start-btn").style.display = "none";
+      } else {
+        statusDiv.innerText = "Couplage réussi.";
+        const peer = new Peer();
+
+        document
+          .getElementById("start-btn")
+          .addEventListener("click", async () => {
+            statusDiv.innerText =
+              "Appel de l'interface système (getDisplayMedia)...";
+
+            try {
+              localStream = await navigator.mediaDevices.getDisplayMedia({
+                video: true,
+                audio: false,
+              });
+
+              statusDiv.innerText = "Négociation WebRTC en cours...";
+              currentCall = peer.call(targetRoom, localStream);
+              statusDiv.innerHTML =
+                "<span style='color:#16a34a; font-weight:bold;'>Partage système actif.</span>";
+
+              localStream.getVideoTracks()[0].onended = () => {
+                disconnectSession();
+              };
+            } catch (err) {
+              console.error("Détails de l'interception :", err);
+              statusDiv.innerHTML = `<span style='color:#ef4444; font-weight:bold;'>Erreur de capture (restriction OS).</span><br><small style='color:#94a3b8;'>Détail : ${err.name}</small>`;
+            }
+          });
+      }
+
+      function disconnectSession() {
+        statusDiv.innerText = "Interruption du flux...";
+
+        if (currentCall) {
+          currentCall.close();
+          currentCall = null;
+        }
+
+        if (localStream) {
+          localStream.getTracks().forEach((track) => track.stop());
+          localStream = null;
+        }
+
+        statusDiv.innerHTML =
+          "<span style='color:#ef4444; font-weight:bold;'>Partage arrêté et déconnecté.</span>";
+      }
+    </script>
+  </body>
+</html>
